@@ -1,0 +1,920 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#2563eb" />
+  <meta name="description" content="Interaktiver Simulator für Lissajous-Figuren und parametrische Sinus-Überlagerungen." />
+  <title>Lissajous &amp; Sinus-Überlagerungs-Simulator</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --surface-alt: #f8fafc;
+      --border: #cbd5e1;
+      --text: #0f172a;
+      --text-muted: #475569;
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --accent-soft: #eff6ff;
+      --danger: #dc2626;
+      --radius: 10px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand img {
+      width: 32px;
+      height: 32px;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    button {
+      font-family: inherit;
+      font-size: 0.9rem;
+      font-weight: 600;
+      padding: 7px 13px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, color 0.15s;
+    }
+
+    button:hover {
+      background: var(--surface-alt);
+      border-color: #94a3b8;
+    }
+
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    button.primary:hover {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    button.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    #installBtn {
+      display: none;
+    }
+
+    main {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 16px;
+      display: grid;
+      grid-template-columns: minmax(320px, 1fr) 410px;
+      gap: 16px;
+      align-items: start;
+    }
+
+    @media (max-width: 980px) {
+      main {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+    }
+
+    .canvas-card {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .canvas-wrapper {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      max-height: 74vh;
+      margin: 0 auto;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .formula-bar {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+      font-size: 0.88rem;
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      overflow-x: auto;
+    }
+
+    .controls-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .section-title {
+      margin: 0 0 10px 0;
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: var(--text);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid #e2e8f0;
+      padding-bottom: 6px;
+    }
+
+    .segmented {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+
+    .presets-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    .presets-grid button {
+      font-size: 0.83rem;
+      padding: 6px 8px;
+      text-align: left;
+    }
+
+    .slider-group {
+      margin-bottom: 10px;
+    }
+
+    .slider-group:last-child {
+      margin-bottom: 0;
+    }
+
+    .slider-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: 0.88rem;
+      margin-bottom: 3px;
+    }
+
+    .slider-header label {
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .slider-val {
+      font-family: "SFMono-Regular", Consolas, monospace;
+      font-size: 0.85rem;
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+      height: 6px;
+    }
+
+    .axis-box {
+      background: var(--surface-alt);
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+    }
+
+    .axis-box:last-child {
+      margin-bottom: 0;
+    }
+
+    .axis-badge {
+      display: inline-block;
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 4px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      margin-bottom: 8px;
+    }
+
+    .row-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    .color-swatches {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .swatch {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      border: 2px solid transparent;
+      padding: 0;
+      cursor: pointer;
+    }
+
+    .swatch.selected {
+      border-color: var(--text);
+      transform: scale(1.12);
+    }
+
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      margin-top: 8px;
+      cursor: pointer;
+    }
+
+    .checkbox-row input {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--accent);
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .status-note {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      text-align: center;
+      padding: 4px 0 12px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <img src="./icon.svg" alt="Lissajous Icon" />
+      <h1>Lissajous &amp; Sinus-Überlagerungs-Simulator</h1>
+    </div>
+    <div class="header-actions">
+      <button id="installBtn" class="primary">App installieren</button>
+      <button id="playPauseBtn" class="active">Pause</button>
+      <button id="resetBtn">Zurücksetzen</button>
+      <button id="exportBtn" class="primary">PNG exportieren</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="card canvas-card">
+      <div class="canvas-wrapper">
+        <canvas id="simCanvas"></canvas>
+      </div>
+      <div class="formula-bar" id="formulaBar">
+        <div id="formulaX">x(t) = ...</div>
+        <div id="formulaY">y(t) = ...</div>
+      </div>
+    </section>
+
+    <aside class="controls-stack">
+      <!-- Modus & Presets -->
+      <div class="card">
+        <h2 class="section-title">Modus &amp; Frequenz-Raster</h2>
+        <div class="segmented">
+          <button id="modeLissajous" class="active">Klassische Lissajous</button>
+          <button id="modeSuper">Überlagerung (2 Sinus)</button>
+        </div>
+        <div class="segmented">
+          <button id="stepInt" class="active">Frequenz: Ganzzahlig</button>
+          <button id="stepFine">Frequenz: Fein (0,01)</button>
+        </div>
+
+        <h2 class="section-title" style="margin-top: 12px;">Presets</h2>
+        <div class="presets-grid">
+          <button data-preset="circle">1. Kreis (1 : 1)</button>
+          <button data-preset="eight">2. Acht / Oktave (1 : 2)</button>
+          <button data-preset="fifth">3. Quinte (2 : 3)</button>
+          <button data-preset="fourth">4. Quarte (3 : 4)</button>
+          <button data-preset="irrational">5. Irrational (1 : √2)</button>
+          <button data-preset="flower">6. Blüte (Epizykel)</button>
+          <button data-preset="star">7. Stern (Überlagerung)</button>
+          <button data-preset="weave">8. Geflecht (Komplex)</button>
+        </div>
+      </div>
+
+      <!-- X-Achse -->
+      <div class="card">
+        <h2 class="section-title">Horizontale Schwingung x(t)</h2>
+        <div class="axis-box">
+          <span class="axis-badge">Sinus X1</span>
+          <div class="slider-group">
+            <div class="slider-header">
+              <label for="fx1">Frequenz f<sub>x1</sub></label>
+              <span class="slider-val" id="val-fx1">3</span>
+            </div>
+            <input type="range" id="fx1" min="0.5" max="12" step="1" value="3" />
+          </div>
+          <div class="slider-group">
+            <div class="slider-header">
+              <label for="ax1">Amplitude A<sub>x1</sub></label>
+              <span class="slider-val" id="val-ax1">1.00</span>
+            </div>
+            <input type="range" id="ax1" min="0" max="1" step="0.01" value="1" />
+          </div>
+          <div class="slider-group">
+            <div class="slider-header">
+              <label for="px1">Phase φ<sub>x1</sub></label>
+              <span class="slider-val" id="val-px1">90°</span>
+            </div>
+            <input type="range" id="px1" min="0" max="360" step="1" value="90" />
+          </div>
+        </div>
+
+        <div class="axis-box hidden" id="box-x2">
+          <span class="axis-badge">Sinus X2 (Überlagerung)</span>
+          <div class="slider-group">
+            <div class="slider-header">
+              <label for="fx2">Frequenz f<sub>x2</sub></label>
+              <span class="slider-val" id="val-fx2">5</span>
+            </div>
+            <input type="range" id="fx2" min="0.5" max="12" step="1" value="5" />
+          </div>
+          <div class="slider-group">
+            <div class="slider-header">
+              <label for="ax2">Amplitude A<sub>x2</sub></label>
+              <span class="slider-val" id="val-ax2">0.35</span>
+            </div>
+            <input type="range" id="ax2" min="0" max="1" step="0.01" value="0.35" />
+          </div>
+          <div class="slider-group">
+            <div class="slider-header">
+              <label for="px2">Phase φ<sub>x2</sub></label>
+              <span class="slider-val" id="val-px2">0°</span>
+            </div>
+            <input type="range" id="px2" min="0" max="360" step="1" value="0" />
+          </div>
+        </div>
+      </div>
+
+      <!-- Y-Achse -->
+      <div class="card">
+        <h2 class="section-title">Vertikale Schwingung y(t)</h2>
+        <div class="axis-box">
+          <span class="axis-badge">Sinus Y1</span>
+          <div class="slider-group">
+            <div class="slider-header">
+              <label for="fy1">Frequenz f<sub>y1</sub></label>
+              <span class="slider-val" id="val-fy1">2</span>
+            </div>
+            <input type="range" id="fy1" min="0.5" max="12" step="1" value="2" />
+          </div>
+          <div class="slider-group">
+            <div class="slider-header">
+              <label for="ay1">Amplitude A<sub>y1</sub></label>
+              <span class="slider-val" id="val-ay1">1.00</span>
+            </div>
+            <input type="range" id="ay1" min="0" max="1" step="0.01" value="1" />
+          </div>
+          <div class="slider-group">
+            <div class="slider-header">
+              <label for="py1">Phase φ<sub>y1</sub></label>
+              <span class="slider-val" id="val-py1">0°</span>
+            </div>
+            <input type="range" id="py1" min="0" max="360" step="1" value="0" />
+          </div>
+        </div>
+
+        <div class="axis-box hidden" id="box-y2">
+          <span class="axis-badge">Sinus Y2 (Überlagerung)</span>
+          <div class="slider-group">
+            <div class="slider-header">
+              <label for="fy2">Frequenz f<sub>y2</sub></label>
+              <span class="slider-val" id="val-fy2">5</span>
+            </div>
+            <input type="range" id="fy2" min="0.5" max="12" step="1" value="5" />
+          </div>
+          <div class="slider-group">
+            <div class="slider-header">
+              <label for="ay2">Amplitude A<sub>y2</sub></label>
+              <span class="slider-val" id="val-ay2">0.35</span>
+            </div>
+            <input type="range" id="ay2" min="0" max="1" step="0.01" value="0.35" />
+          </div>
+          <div class="slider-group">
+            <div class="slider-header">
+              <label for="py2">Phase φ<sub>y2</sub></label>
+              <span class="slider-val" id="val-py2">90°</span>
+            </div>
+            <input type="range" id="py2" min="0" max="360" step="1" value="90" />
+          </div>
+        </div>
+      </div>
+
+      <!-- Animation & Darstellung -->
+      <div class="card">
+        <h2 class="section-title">Animation &amp; Darstellung</h2>
+
+        <div class="slider-group">
+          <div class="slider-header">
+            <label for="drift">Phasen-Drift (3D-Rotation)</label>
+            <span class="slider-val" id="val-drift">0.00</span>
+          </div>
+          <input type="range" id="drift" min="0" max="2" step="0.02" value="0" />
+        </div>
+
+        <div class="slider-group">
+          <div class="slider-header">
+            <label for="speed">Zeichengeschwindigkeit</label>
+            <span class="slider-val" id="val-speed">1.0×</span>
+          </div>
+          <input type="range" id="speed" min="0.1" max="4" step="0.1" value="1" />
+        </div>
+
+        <div class="slider-group">
+          <div class="slider-header">
+            <label for="trail">Spurlänge (Perioden)</label>
+            <span class="slider-val" id="val-trail">2.0 π</span>
+          </div>
+          <input type="range" id="trail" min="0.5" max="12" step="0.5" value="2" />
+        </div>
+
+        <div class="slider-group">
+          <div class="slider-header">
+            <label for="lineWidth">Linienstärke</label>
+            <span class="slider-val" id="val-lineWidth">2.5 px</span>
+          </div>
+          <input type="range" id="lineWidth" min="1" max="6" step="0.5" value="2.5" />
+        </div>
+
+        <div style="margin-top: 10px;">
+          <div class="slider-header"><label>Kurvenfarbe</label></div>
+          <div class="color-swatches" id="colorSwatches">
+            <button class="swatch selected" data-color="#2563eb" style="background:#2563eb;" title="Königsblau"></button>
+            <button class="swatch" data-color="#059669" style="background:#059669;" title="Smaragdgrün"></button>
+            <button class="swatch" data-color="#dc2626" style="background:#dc2626;" title="Karmesinrot"></button>
+            <button class="swatch" data-color="#7c3aed" style="background:#7c3aed;" title="Violett"></button>
+            <button class="swatch" data-color="#d97706" style="background:#d97706;" title="Bernstein"></button>
+            <button class="swatch" data-color="#0f172a" style="background:#0f172a;" title="Schwarz"></button>
+            <button class="swatch" data-color="#22c55e" style="background:#22c55e;" title="Oszilloskop-Grün"></button>
+          </div>
+        </div>
+
+        <label class="checkbox-row">
+          <input type="checkbox" id="showFullCurve" checked />
+          Gesamtkurve schwach im Hintergrund anzeigen
+        </label>
+        <label class="checkbox-row">
+          <input type="checkbox" id="showGrid" checked />
+          Koordinatenachsen &amp; Raster anzeigen
+        </label>
+        <label class="checkbox-row">
+          <input type="checkbox" id="darkCanvas" />
+          Dunkler Oszilloskop-Hintergrund
+        </label>
+      </div>
+    </aside>
+  </main>
+
+  <div class="status-note" id="pwaStatus">PWA bereit für Offline-Nutzung</div>
+
+  <script>
+    // --- State ---
+    const state = {
+      mode: 'lissajous', // 'lissajous' | 'super'
+      fineStep: false,
+      running: true,
+      fx1: 3, ax1: 1.0, px1: 90,
+      fx2: 5, ax2: 0.35, px2: 0,
+      fy1: 2, ay1: 1.0, py1: 0,
+      fy2: 5, ay2: 0.35, py2: 90,
+      drift: 0,
+      speed: 1.0,
+      trail: 2.0, // in multiples of 2*PI
+      lineWidth: 2.5,
+      color: '#2563eb',
+      showFullCurve: true,
+      showGrid: true,
+      darkCanvas: false,
+      t: 0,
+      driftPhase: 0
+    };
+
+    const canvas = document.getElementById('simCanvas');
+    const ctx = canvas.getContext('2d');
+
+    // --- DOM References ---
+    const sliders = ['fx1','ax1','px1','fx2','ax2','px2','fy1','ay1','py1','fy2','ay2','py2','drift','speed','trail','lineWidth'];
+    const els = {};
+    sliders.forEach(id => els[id] = document.getElementById(id));
+
+    const modeLissajousBtn = document.getElementById('modeLissajous');
+    const modeSuperBtn = document.getElementById('modeSuper');
+    const stepIntBtn = document.getElementById('stepInt');
+    const stepFineBtn = document.getElementById('stepFine');
+    const boxX2 = document.getElementById('box-x2');
+    const boxY2 = document.getElementById('box-y2');
+    const playPauseBtn = document.getElementById('playPauseBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const exportBtn = document.getElementById('exportBtn');
+    const formulaX = document.getElementById('formulaX');
+    const formulaY = document.getElementById('formulaY');
+
+    // --- Canvas Resize (HiDPI) ---
+    function resizeCanvas() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.round(rect.width * dpr);
+      canvas.height = Math.round(rect.height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    // --- Math Evaluation ---
+    function evalPoint(t, extraPhase) {
+      const deg = Math.PI / 180;
+      let x = state.ax1 * Math.sin(state.fx1 * t + state.px1 * deg + extraPhase);
+      let y = state.ay1 * Math.sin(state.fy1 * t + state.py1 * deg);
+      let maxX = Math.max(0.001, state.ax1);
+      let maxY = Math.max(0.001, state.ay1);
+
+      if (state.mode === 'super') {
+        x += state.ax2 * Math.sin(state.fx2 * t + state.px2 * deg + extraPhase);
+        y += state.ay2 * Math.sin(state.fy2 * t + state.py2 * deg);
+        maxX = Math.max(0.001, state.ax1 + state.ax2);
+        maxY = Math.max(0.001, state.ay1 + state.ay2);
+      }
+
+      const norm = Math.max(maxX, maxY, 1.0);
+      return { x: x / norm, y: y / norm };
+    }
+
+    // --- Update UI & Formula ---
+    function fmtFreq(v) {
+      return state.fineStep ? Number(v).toFixed(2) : String(Math.round(v));
+    }
+
+    function syncUI() {
+      ['fx1','fx2','fy1','fy2'].forEach(id => {
+        els[id].min = state.fineStep ? '0.10' : '1';
+        els[id].step = state.fineStep ? '0.01' : '1';
+        if (!state.fineStep) state[id] = Math.max(1, Math.round(state[id]));
+        els[id].value = state[id];
+        document.getElementById('val-' + id).textContent = fmtFreq(state[id]);
+      });
+
+      ['ax1','ax2','ay1','ay2'].forEach(id => {
+        els[id].value = state[id];
+        document.getElementById('val-' + id).textContent = Number(state[id]).toFixed(2);
+      });
+
+      ['px1','px2','py1','py2'].forEach(id => {
+        els[id].value = state[id];
+        document.getElementById('val-' + id).textContent = Math.round(state[id]) + '°';
+      });
+
+      els.drift.value = state.drift;
+      document.getElementById('val-drift').textContent = Number(state.drift).toFixed(2);
+      els.speed.value = state.speed;
+      document.getElementById('val-speed').textContent = Number(state.speed).toFixed(1) + '×';
+      els.trail.value = state.trail;
+      document.getElementById('val-trail').textContent = Number(state.trail).toFixed(1) + ' · 2π';
+      els.lineWidth.value = state.lineWidth;
+      document.getElementById('val-lineWidth').textContent = Number(state.lineWidth).toFixed(1) + ' px';
+
+      modeLissajousBtn.classList.toggle('active', state.mode === 'lissajous');
+      modeSuperBtn.classList.toggle('active', state.mode === 'super');
+      boxX2.classList.toggle('hidden', state.mode !== 'super');
+      boxY2.classList.toggle('hidden', state.mode !== 'super');
+
+      stepIntBtn.classList.toggle('active', !state.fineStep);
+      stepFineBtn.classList.toggle('active', state.fineStep);
+
+      document.getElementById('showFullCurve').checked = state.showFullCurve;
+      document.getElementById('showGrid').checked = state.showGrid;
+      document.getElementById('darkCanvas').checked = state.darkCanvas;
+
+      // Formula text
+      const fx1 = fmtFreq(state.fx1), fy1 = fmtFreq(state.fy1);
+      let tx = `x(t) = ${state.ax1.toFixed(2)}·sin(${fx1}t + ${Math.round(state.px1)}°)`;
+      let ty = `y(t) = ${state.ay1.toFixed(2)}·sin(${fy1}t + ${Math.round(state.py1)}°)`;
+      if (state.mode === 'super') {
+        const fx2 = fmtFreq(state.fx2), fy2 = fmtFreq(state.fy2);
+        tx += ` + ${state.ax2.toFixed(2)}·sin(${fx2}t + ${Math.round(state.px2)}°)`;
+        ty += ` + ${state.ay2.toFixed(2)}·sin(${fy2}t + ${Math.round(state.py2)}°)`;
+      }
+      formulaX.textContent = tx;
+      formulaY.textContent = ty;
+    }
+
+    // --- Drawing ---
+    function renderScene(targetCtx, width, height) {
+      const bg = state.darkCanvas ? '#0b1120' : '#ffffff';
+      const gridColor = state.darkCanvas ? 'rgba(148, 163, 184, 0.16)' : 'rgba(148, 163, 184, 0.30)';
+      const axisColor = state.darkCanvas ? 'rgba(148, 163, 184, 0.38)' : 'rgba(100, 116, 139, 0.45)';
+
+      targetCtx.fillStyle = bg;
+      targetCtx.fillRect(0, 0, width, height);
+
+      const cx = width / 2;
+      const cy = height / 2;
+      const radius = Math.min(width, height) * 0.42;
+
+      if (state.showGrid) {
+        targetCtx.save();
+        targetCtx.strokeStyle = gridColor;
+        targetCtx.lineWidth = 1;
+        const divs = 8;
+        for (let i = -divs / 2; i <= divs / 2; i++) {
+          const pos = (i / (divs / 2)) * radius;
+          targetCtx.beginPath();
+          targetCtx.moveTo(cx + pos, cy - radius);
+          targetCtx.lineTo(cx + pos, cy + radius);
+          targetCtx.stroke();
+
+          targetCtx.beginPath();
+          targetCtx.moveTo(cx - radius, cy + pos);
+          targetCtx.lineTo(cx + radius, cy + pos);
+          targetCtx.stroke();
+        }
+        targetCtx.strokeStyle = axisColor;
+        targetCtx.lineWidth = 1.5;
+        targetCtx.beginPath();
+        targetCtx.moveTo(cx - radius - 10, cy);
+        targetCtx.lineTo(cx + radius + 10, cy);
+        targetCtx.moveTo(cx, cy - radius - 10);
+        targetCtx.lineTo(cx, cy + radius + 10);
+        targetCtx.stroke();
+        targetCtx.restore();
+      }
+
+      // Background full curve preview
+      if (state.showFullCurve) {
+        const previewSpan = state.fineStep ? 8 * Math.PI : 2 * Math.PI;
+        const steps = state.fineStep ? 3600 : 1200;
+        targetCtx.save();
+        targetCtx.strokeStyle = state.color;
+        targetCtx.globalAlpha = state.darkCanvas ? 0.25 : 0.18;
+        targetCtx.lineWidth = Math.max(1, state.lineWidth * 0.75);
+        targetCtx.beginPath();
+        for (let i = 0; i <= steps; i++) {
+          const tt = (i / steps) * previewSpan;
+          const p = evalPoint(tt, state.driftPhase);
+          const px = cx + p.x * radius;
+          const py = cy - p.y * radius;
+          if (i === 0) targetCtx.moveTo(px, py);
+          else targetCtx.lineTo(px, py);
+        }
+        targetCtx.stroke();
+        targetCtx.restore();
+      }
+
+      // Live Trail
+      const trailSpan = state.trail * 2 * Math.PI;
+      const trailSteps = Math.min(3000, Math.max(400, Math.round(state.trail * 360)));
+      const tStart = state.t - trailSpan;
+
+      targetCtx.save();
+      targetCtx.strokeStyle = state.color;
+      targetCtx.lineWidth = state.lineWidth;
+      targetCtx.lineCap = 'round';
+      targetCtx.lineJoin = 'round';
+
+      // Draw in fading segments for smooth trail look
+      const chunks = 20;
+      const stepsPerChunk = Math.floor(trailSteps / chunks);
+      for (let c = 0; c < chunks; c++) {
+        const alpha = 0.12 + 0.88 * ((c + 1) / chunks);
+        targetCtx.globalAlpha = alpha;
+        targetCtx.beginPath();
+        const iStart = c * stepsPerChunk;
+        const iEnd = (c === chunks - 1) ? trailSteps : (c + 1) * stepsPerChunk;
+        for (let i = iStart; i <= iEnd; i++) {
+          const tt = tStart + (i / trailSteps) * trailSpan;
+          const p = evalPoint(tt, state.driftPhase);
+          const px = cx + p.x * radius;
+          const py = cy - p.y * radius;
+          if (i === iStart) targetCtx.moveTo(px, py);
+          else targetCtx.lineTo(px, py);
+        }
+        targetCtx.stroke();
+      }
+      targetCtx.restore();
+
+      // Current drawing dot
+      const head = evalPoint(state.t, state.driftPhase);
+      const hx = cx + head.x * radius;
+      const hy = cy - head.y * radius;
+      targetCtx.save();
+      targetCtx.fillStyle = '#dc2626';
+      targetCtx.strokeStyle = state.darkCanvas ? '#ffffff' : '#ffffff';
+      targetCtx.lineWidth = 2;
+      targetCtx.beginPath();
+      targetCtx.arc(hx, hy, Math.max(4.5, state.lineWidth + 2.5), 0, Math.PI * 2);
+      targetCtx.fill();
+      targetCtx.stroke();
+      targetCtx.restore();
+    }
+
+    // --- Animation Loop ---
+    let lastTime = performance.now();
+    function tick(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+
+      if (state.running) {
+        state.t += dt * 1.35 * state.speed;
+        state.driftPhase += dt * state.drift;
+      }
+
+      const rect = canvas.parentElement.getBoundingClientRect();
+      renderScene(ctx, rect.width, rect.height);
+      requestAnimationFrame(tick);
+    }
+
+    // --- Event Listeners ---
+    sliders.forEach(id => {
+      els[id].addEventListener('input', (e) => {
+        state[id] = parseFloat(e.target.value);
+        syncUI();
+      });
+    });
+
+    modeLissajousBtn.addEventListener('click', () => { state.mode = 'lissajous'; syncUI(); });
+    modeSuperBtn.addEventListener('click', () => { state.mode = 'super'; syncUI(); });
+    stepIntBtn.addEventListener('click', () => { state.fineStep = false; syncUI(); });
+    stepFineBtn.addEventListener('click', () => { state.fineStep = true; syncUI(); });
+
+    playPauseBtn.addEventListener('click', () => {
+      state.running = !state.running;
+      playPauseBtn.textContent = state.running ? 'Pause' : 'Weiter';
+      playPauseBtn.classList.toggle('active', state.running);
+    });
+
+    resetBtn.addEventListener('click', () => {
+      Object.assign(state, {
+        mode: 'lissajous', fineStep: false,
+        fx1: 3, ax1: 1, px1: 90,
+        fx2: 5, ax2: 0.35, px2: 0,
+        fy1: 2, ay1: 1, py1: 0,
+        fy2: 5, ay2: 0.35, py2: 90,
+        drift: 0, speed: 1, trail: 2, driftPhase: 0, t: 0
+      });
+      syncUI();
+    });
+
+    document.getElementById('showFullCurve').addEventListener('change', (e) => state.showFullCurve = e.target.checked);
+    document.getElementById('showGrid').addEventListener('change', (e) => state.showGrid = e.target.checked);
+    document.getElementById('darkCanvas').addEventListener('change', (e) => state.darkCanvas = e.target.checked);
+
+    document.querySelectorAll('.swatch').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.swatch').forEach(b => b.classList.remove('selected'));
+        btn.classList.add('selected');
+        state.color = btn.dataset.color;
+      });
+    });
+
+    // Presets
+    const presets = {
+      circle:     { mode: 'lissajous', fineStep: false, fx1: 1, ax1: 1, px1: 90, fy1: 1, ay1: 1, py1: 0, drift: 0, trail: 1.5 },
+      eight:      { mode: 'lissajous', fineStep: false, fx1: 1, ax1: 1, px1: 0,  fy1: 2, ay1: 1, py1: 0, drift: 0, trail: 1.5 },
+      fifth:      { mode: 'lissajous', fineStep: false, fx1: 3, ax1: 1, px1: 90, fy1: 2, ay1: 1, py1: 0, drift: 0, trail: 2.0 },
+      fourth:     { mode: 'lissajous', fineStep: false, fx1: 3, ax1: 1, px1: 45, fy1: 4, ay1: 1, py1: 0, drift: 0.2, trail: 2.0 },
+      irrational: { mode: 'lissajous', fineStep: true,  fx1: 1, ax1: 1, px1: 0,  fy1: 1.41, ay1: 1, py1: 0, drift: 0, trail: 8.0 },
+      flower:     { mode: 'super',     fineStep: false, fx1: 1, ax1: 0.72, px1: 90, fx2: 5, ax2: 0.28, px2: 90, fy1: 1, ay1: 0.72, py1: 0, fy2: 5, ay2: 0.28, py2: 0, drift: 0, trail: 2.0 },
+      star:       { mode: 'super',     fineStep: false, fx1: 1, ax1: 0.70, px1: 90, fx2: 4, ax2: 0.30, px2: 270, fy1: 1, ay1: 0.70, py1: 0, fy2: 4, ay2: 0.30, py2: 0, drift: 0, trail: 2.0 },
+      weave:      { mode: 'super',     fineStep: false, fx1: 3, ax1: 0.65, px1: 90, fx2: 7, ax2: 0.35, px2: 0,  fy1: 2, ay1: 0.65, py1: 0, fy2: 5, ay2: 0.35, py2: 90, drift: 0.16, trail: 2.5 }
+    };
+
+    document.querySelectorAll('[data-preset]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const p = presets[btn.dataset.preset];
+        if (!p) return;
+        Object.assign(state, p);
+        state.driftPhase = 0;
+        syncUI();
+      });
+    });
+
+    // High-Res PNG Export (1600x1600)
+    exportBtn.addEventListener('click', () => {
+      const off = document.createElement('canvas');
+      off.width = 1600;
+      off.height = 1600;
+      const octx = off.getContext('2d');
+      renderScene(octx, 1600, 1600);
+      const link = document.createElement('a');
+      link.download = `lissajous-${state.mode}-${Date.now()}.png`;
+      link.href = off.toDataURL('image/png');
+      link.click();
+    });
+
+    // --- PWA Service Worker & Install Prompt ---
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js')
+          .then(() => {
+            document.getElementById('pwaStatus').textContent = 'Offline-Modus aktiv (Service Worker registriert)';
+          })
+          .catch(() => {
+            document.getElementById('pwaStatus').textContent = 'Hinweis: Für PWA-Installation bitte über HTTPS oder localhost öffnen.';
+          });
+      });
+    }
+
+    let deferredPrompt = null;
+    const installBtn = document.getElementById('installBtn');
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      installBtn.style.display = 'inline-block';
+    });
+
+    installBtn.addEventListener('click', async () => {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      await deferredPrompt.userChoice;
+      deferredPrompt = null;
+      installBtn.style.display = 'none';
+    });
+
+    // Start
+    syncUI();
+    requestAnimationFrame(tick);
+  </script>
+</body>
+</html>
