@@ -1050,7 +1050,7 @@
         fx2: 5, ax2: 0.35, px2: 0,
         fy1: 2, ay1: 1, py1: 0,
         fy2: 5, ay2: 0.35, py2: 90,
-        drift: 0, speed: 1, trail: 2, driftPhase: 0, t: 0, tOrigin: 0
+        driftPhase: 0, t: 0, tOrigin: 0
       });
       syncUI();
     });
@@ -1070,14 +1070,14 @@
 
     // Presets
     const presets = {
-      circle:     { mode: 'lissajous', fineStep: false, fx1: 1, ax1: 1, px1: 90, fy1: 1, ay1: 1, py1: 0, drift: 0, trail: 1.5 },
-      eight:      { mode: 'lissajous', fineStep: false, fx1: 1, ax1: 1, px1: 0,  fy1: 2, ay1: 1, py1: 0, drift: 0, trail: 1.5 },
-      fifth:      { mode: 'lissajous', fineStep: false, fx1: 3, ax1: 1, px1: 90, fy1: 2, ay1: 1, py1: 0, drift: 0, trail: 2.0 },
-      fourth:     { mode: 'lissajous', fineStep: false, fx1: 3, ax1: 1, px1: 45, fy1: 4, ay1: 1, py1: 0, drift: 0.2, trail: 2.0 },
-      irrational: { mode: 'lissajous', fineStep: true,  fx1: 1, ax1: 1, px1: 0,  fy1: 1.41, ay1: 1, py1: 0, drift: 0, trail: 8.0 },
-      flower:     { mode: 'super',     fineStep: false, fx1: 1, ax1: 0.72, px1: 90, fx2: 5, ax2: 0.28, px2: 90, fy1: 1, ay1: 0.72, py1: 0, fy2: 5, ay2: 0.28, py2: 0, drift: 0, trail: 2.0 },
-      star:       { mode: 'super',     fineStep: false, fx1: 1, ax1: 0.70, px1: 90, fx2: 4, ax2: 0.30, px2: 270, fy1: 1, ay1: 0.70, py1: 0, fy2: 4, ay2: 0.30, py2: 0, drift: 0, trail: 2.0 },
-      weave:      { mode: 'super',     fineStep: false, fx1: 3, ax1: 0.65, px1: 90, fx2: 7, ax2: 0.35, px2: 0,  fy1: 2, ay1: 0.65, py1: 0, fy2: 5, ay2: 0.35, py2: 90, drift: 0.16, trail: 2.5 }
+      circle:     { mode: 'lissajous', fineStep: false, fx1: 1, ax1: 1, px1: 90, fy1: 1, ay1: 1, py1: 0 },
+      eight:      { mode: 'lissajous', fineStep: false, fx1: 1, ax1: 1, px1: 0,  fy1: 2, ay1: 1, py1: 0 },
+      fifth:      { mode: 'lissajous', fineStep: false, fx1: 3, ax1: 1, px1: 90, fy1: 2, ay1: 1, py1: 0 },
+      fourth:     { mode: 'lissajous', fineStep: false, fx1: 3, ax1: 1, px1: 45, fy1: 4, ay1: 1, py1: 0 },
+      irrational: { mode: 'lissajous', fineStep: true,  fx1: 1, ax1: 1, px1: 0,  fy1: 1.41, ay1: 1, py1: 0 },
+      flower:     { mode: 'super',     fineStep: false, fx1: 1, ax1: 0.72, px1: 90, fx2: 5, ax2: 0.28, px2: 90, fy1: 1, ay1: 0.72, py1: 0, fy2: 5, ay2: 0.28, py2: 0 },
+      star:       { mode: 'super',     fineStep: false, fx1: 1, ax1: 0.70, px1: 90, fx2: 4, ax2: 0.30, px2: 270, fy1: 1, ay1: 0.70, py1: 0, fy2: 4, ay2: 0.30, py2: 0 },
+      weave:      { mode: 'super',     fineStep: false, fx1: 3, ax1: 0.65, px1: 90, fx2: 7, ax2: 0.35, px2: 0,  fy1: 2, ay1: 0.65, py1: 0, fy2: 5, ay2: 0.35, py2: 90 }
     };
 
     document.querySelectorAll('[data-preset]').forEach(btn => {
@@ -1110,7 +1110,7 @@
       window.addEventListener('load', () => {
         navigator.serviceWorker.register('./sw.js', { scope: './' })
           .then(() => {
-            document.getElementById('pwaStatus').textContent = 'Offline-Modus aktiv (Service Worker v3 registriert)';
+            document.getElementById('pwaStatus').textContent = 'Offline-Modus aktiv (Service Worker v4 registriert)';
           })
           .catch(() => {
             document.getElementById('pwaStatus').textContent = 'Hinweis: Für PWA-Installation bitte über HTTPS oder localhost öffnen.';

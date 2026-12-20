@@ -1,4 +1,4 @@
-const CACHE_NAME = 'lissajous-sim-v3';
+const CACHE_NAME = 'lissajous-sim-v4';
 const ASSETS = [
   './',
   './index.html',
