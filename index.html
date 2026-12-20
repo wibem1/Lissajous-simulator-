@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#2563eb" />
-  <meta name="description" content="Interaktiver Simulator für Lissajous-Figuren und parametrische Sinus-Überlagerungen." />
+  <meta name="description" content="Interaktiver Simulator für Lissajous-Figuren und parametrische Sinus-Überlagerungen mit MP4-Export." />
   <title>Lissajous &amp; Sinus-Überlagerungs-Simulator</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
@@ -21,6 +21,8 @@
       --accent-hover: #1d4ed8;
       --accent-soft: #eff6ff;
       --danger: #dc2626;
+      --danger-hover: #b91c1c;
+      --danger-soft: #fef2f2;
       --radius: 10px;
     }
 
@@ -74,9 +76,9 @@
 
     button {
       font-family: inherit;
-      font-size: 0.9rem;
+      font-size: 0.88rem;
       font-weight: 600;
-      padding: 7px 13px;
+      padding: 7px 12px;
       border-radius: 7px;
       border: 1px solid var(--border);
       background: var(--surface);
@@ -105,6 +107,23 @@
       background: var(--accent-soft);
       border-color: var(--accent);
       color: var(--accent);
+    }
+
+    button.recording {
+      background: var(--danger);
+      border-color: var(--danger);
+      color: #ffffff;
+      animation: pulseRec 1.2s infinite;
+    }
+
+    button.recording:hover {
+      background: var(--danger-hover);
+      border-color: var(--danger-hover);
+    }
+
+    @keyframes pulseRec {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.45); }
+      50% { box-shadow: 0 0 0 6px rgba(220, 38, 38, 0); }
     }
 
     #installBtn {
@@ -158,6 +177,27 @@
       height: 100%;
     }
 
+    .rec-badge {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      background: rgba(220, 38, 38, 0.92);
+      color: #ffffff;
+      font-size: 0.8rem;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      display: none;
+      align-items: center;
+      gap: 6px;
+      pointer-events: none;
+      font-family: "SFMono-Regular", Consolas, monospace;
+    }
+
+    .rec-badge.visible {
+      display: inline-flex;
+    }
+
     .formula-bar {
       background: var(--surface-alt);
       border: 1px solid var(--border);
@@ -170,6 +210,20 @@
       flex-direction: column;
       gap: 4px;
       overflow-x: auto;
+    }
+
+    .video-status {
+      font-size: 0.83rem;
+      color: var(--text-muted);
+      background: var(--surface-alt);
+      border: 1px solid #e2e8f0;
+      border-radius: 7px;
+      padding: 8px 12px;
+      display: none;
+    }
+
+    .video-status.visible {
+      display: block;
     }
 
     .controls-stack {
@@ -267,14 +321,6 @@
       margin-bottom: 8px;
     }
 
-    .row-controls {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      align-items: center;
-      margin-bottom: 10px;
-    }
-
     .color-swatches {
       display: flex;
       gap: 8px;
@@ -332,9 +378,11 @@
     </div>
     <div class="header-actions">
       <button id="installBtn" class="primary">App installieren</button>
+      <button id="startOriginBtn" title="Spur ab t = 0 neu beginnen (Parameter bleiben erhalten)">Ab Ausgangspunkt</button>
       <button id="playPauseBtn" class="active">Pause</button>
+      <button id="recordBtn" title="Animation als MP4-Video aufzeichnen">MP4 aufnehmen</button>
+      <button id="exportBtn" class="primary">PNG</button>
       <button id="resetBtn">Zurücksetzen</button>
-      <button id="exportBtn" class="primary">PNG exportieren</button>
     </div>
   </header>
 
@@ -342,7 +390,9 @@
     <section class="card canvas-card">
       <div class="canvas-wrapper">
         <canvas id="simCanvas"></canvas>
+        <div class="rec-badge" id="recBadge">● REC <span id="recTimer">00:00</span></div>
       </div>
+      <div class="video-status" id="videoStatus"></div>
       <div class="formula-bar" id="formulaBar">
         <div id="formulaX">x(t) = ...</div>
         <div id="formulaY">y(t) = ...</div>
@@ -485,7 +535,7 @@
 
       <!-- Animation & Darstellung -->
       <div class="card">
-        <h2 class="section-title">Animation &amp; Darstellung</h2>
+        <h2 class="section-title">Animation, Darstellung &amp; Video</h2>
 
         <div class="slider-group">
           <div class="slider-header">
@@ -506,7 +556,7 @@
         <div class="slider-group">
           <div class="slider-header">
             <label for="trail">Spurlänge (Perioden)</label>
-            <span class="slider-val" id="val-trail">2.0 π</span>
+            <span class="slider-val" id="val-trail">2.0 · 2π</span>
           </div>
           <input type="range" id="trail" min="0.5" max="12" step="0.5" value="2" />
         </div>
@@ -544,6 +594,10 @@
           <input type="checkbox" id="darkCanvas" />
           Dunkler Oszilloskop-Hintergrund
         </label>
+        <label class="checkbox-row">
+          <input type="checkbox" id="recordFromOrigin" checked />
+          MP4-Aufnahme immer am Ausgangspunkt (t = 0) starten
+        </label>
       </div>
     </aside>
   </main>
@@ -568,12 +622,20 @@
       showFullCurve: true,
       showGrid: true,
       darkCanvas: false,
+      recordFromOrigin: true,
       t: 0,
+      tOrigin: 0, // Spur wird niemals vor tOrigin gezeichnet
       driftPhase: 0
     };
 
     const canvas = document.getElementById('simCanvas');
     const ctx = canvas.getContext('2d');
+
+    // Dedicated even-dimension offscreen canvas for reliable H.264/MP4 recording (1080x1080)
+    const recCanvas = document.createElement('canvas');
+    recCanvas.width = 1080;
+    recCanvas.height = 1080;
+    const recCtx = recCanvas.getContext('2d');
 
     // --- DOM References ---
     const sliders = ['fx1','ax1','px1','fx2','ax2','px2','fy1','ay1','py1','fy2','ay2','py2','drift','speed','trail','lineWidth'];
@@ -586,11 +648,16 @@
     const stepFineBtn = document.getElementById('stepFine');
     const boxX2 = document.getElementById('box-x2');
     const boxY2 = document.getElementById('box-y2');
+    const startOriginBtn = document.getElementById('startOriginBtn');
     const playPauseBtn = document.getElementById('playPauseBtn');
+    const recordBtn = document.getElementById('recordBtn');
     const resetBtn = document.getElementById('resetBtn');
     const exportBtn = document.getElementById('exportBtn');
     const formulaX = document.getElementById('formulaX');
     const formulaY = document.getElementById('formulaY');
+    const recBadge = document.getElementById('recBadge');
+    const recTimer = document.getElementById('recTimer');
+    const videoStatus = document.getElementById('videoStatus');
 
     // --- Canvas Resize (HiDPI) ---
     function resizeCanvas() {
@@ -620,6 +687,16 @@
 
       const norm = Math.max(maxX, maxY, 1.0);
       return { x: x / norm, y: y / norm };
+    }
+
+    // --- Start from Origin (keeps all user parameters!) ---
+    function startFromOrigin() {
+      state.t = 0;
+      state.tOrigin = 0;
+      state.driftPhase = 0;
+      state.running = true;
+      playPauseBtn.textContent = 'Pause';
+      playPauseBtn.classList.add('active');
     }
 
     // --- Update UI & Formula ---
@@ -666,8 +743,8 @@
       document.getElementById('showFullCurve').checked = state.showFullCurve;
       document.getElementById('showGrid').checked = state.showGrid;
       document.getElementById('darkCanvas').checked = state.darkCanvas;
+      document.getElementById('recordFromOrigin').checked = state.recordFromOrigin;
 
-      // Formula text
       const fx1 = fmtFreq(state.fx1), fy1 = fmtFreq(state.fy1);
       let tx = `x(t) = ${state.ax1.toFixed(2)}·sin(${fx1}t + ${Math.round(state.px1)}°)`;
       let ty = `y(t) = ${state.ay1.toFixed(2)}·sin(${fy1}t + ${Math.round(state.py1)}°)`;
@@ -685,6 +762,7 @@
       const bg = state.darkCanvas ? '#0b1120' : '#ffffff';
       const gridColor = state.darkCanvas ? 'rgba(148, 163, 184, 0.16)' : 'rgba(148, 163, 184, 0.30)';
       const axisColor = state.darkCanvas ? 'rgba(148, 163, 184, 0.38)' : 'rgba(100, 116, 139, 0.45)';
+      const scaleFactor = Math.max(1, width / 600);
 
       targetCtx.fillStyle = bg;
       targetCtx.fillRect(0, 0, width, height);
@@ -696,7 +774,7 @@
       if (state.showGrid) {
         targetCtx.save();
         targetCtx.strokeStyle = gridColor;
-        targetCtx.lineWidth = 1;
+        targetCtx.lineWidth = 1 * scaleFactor;
         const divs = 8;
         for (let i = -divs / 2; i <= divs / 2; i++) {
           const pos = (i / (divs / 2)) * radius;
@@ -711,12 +789,12 @@
           targetCtx.stroke();
         }
         targetCtx.strokeStyle = axisColor;
-        targetCtx.lineWidth = 1.5;
+        targetCtx.lineWidth = 1.5 * scaleFactor;
         targetCtx.beginPath();
-        targetCtx.moveTo(cx - radius - 10, cy);
-        targetCtx.lineTo(cx + radius + 10, cy);
-        targetCtx.moveTo(cx, cy - radius - 10);
-        targetCtx.lineTo(cx, cy + radius + 10);
+        targetCtx.moveTo(cx - radius - 10 * scaleFactor, cy);
+        targetCtx.lineTo(cx + radius + 10 * scaleFactor, cy);
+        targetCtx.moveTo(cx, cy - radius - 10 * scaleFactor);
+        targetCtx.lineTo(cx, cy + radius + 10 * scaleFactor);
         targetCtx.stroke();
         targetCtx.restore();
       }
@@ -728,7 +806,7 @@
         targetCtx.save();
         targetCtx.strokeStyle = state.color;
         targetCtx.globalAlpha = state.darkCanvas ? 0.25 : 0.18;
-        targetCtx.lineWidth = Math.max(1, state.lineWidth * 0.75);
+        targetCtx.lineWidth = Math.max(1, state.lineWidth * 0.75 * scaleFactor);
         targetCtx.beginPath();
         for (let i = 0; i <= steps; i++) {
           const tt = (i / steps) * previewSpan;
@@ -742,37 +820,40 @@
         targetCtx.restore();
       }
 
-      // Live Trail
-      const trailSpan = state.trail * 2 * Math.PI;
-      const trailSteps = Math.min(3000, Math.max(400, Math.round(state.trail * 360)));
-      const tStart = state.t - trailSpan;
+      // Live Trail (respects tOrigin so "Ab Ausgangspunkt" truly starts growing from t = 0)
+      const maxTrailSpan = state.trail * 2 * Math.PI;
+      const tStart = Math.max(state.tOrigin, state.t - maxTrailSpan);
+      const actualSpan = Math.max(0, state.t - tStart);
 
-      targetCtx.save();
-      targetCtx.strokeStyle = state.color;
-      targetCtx.lineWidth = state.lineWidth;
-      targetCtx.lineCap = 'round';
-      targetCtx.lineJoin = 'round';
+      if (actualSpan > 0.0005) {
+        const trailSteps = Math.min(3000, Math.max(120, Math.round((actualSpan / (2 * Math.PI)) * 360)));
+        targetCtx.save();
+        targetCtx.strokeStyle = state.color;
+        targetCtx.lineWidth = state.lineWidth * scaleFactor;
+        targetCtx.lineCap = 'round';
+        targetCtx.lineJoin = 'round';
 
-      // Draw in fading segments for smooth trail look
-      const chunks = 20;
-      const stepsPerChunk = Math.floor(trailSteps / chunks);
-      for (let c = 0; c < chunks; c++) {
-        const alpha = 0.12 + 0.88 * ((c + 1) / chunks);
-        targetCtx.globalAlpha = alpha;
-        targetCtx.beginPath();
-        const iStart = c * stepsPerChunk;
-        const iEnd = (c === chunks - 1) ? trailSteps : (c + 1) * stepsPerChunk;
-        for (let i = iStart; i <= iEnd; i++) {
-          const tt = tStart + (i / trailSteps) * trailSpan;
-          const p = evalPoint(tt, state.driftPhase);
-          const px = cx + p.x * radius;
-          const py = cy - p.y * radius;
-          if (i === iStart) targetCtx.moveTo(px, py);
-          else targetCtx.lineTo(px, py);
+        const chunks = 20;
+        const stepsPerChunk = Math.max(1, Math.floor(trailSteps / chunks));
+        for (let c = 0; c < chunks; c++) {
+          const iStart = c * stepsPerChunk;
+          const iEnd = (c === chunks - 1) ? trailSteps : Math.min(trailSteps, (c + 1) * stepsPerChunk);
+          if (iStart >= iEnd) continue;
+          const alpha = 0.12 + 0.88 * ((c + 1) / chunks);
+          targetCtx.globalAlpha = alpha;
+          targetCtx.beginPath();
+          for (let i = iStart; i <= iEnd; i++) {
+            const tt = tStart + (i / trailSteps) * actualSpan;
+            const p = evalPoint(tt, state.driftPhase);
+            const px = cx + p.x * radius;
+            const py = cy - p.y * radius;
+            if (i === iStart) targetCtx.moveTo(px, py);
+            else targetCtx.lineTo(px, py);
+          }
+          targetCtx.stroke();
         }
-        targetCtx.stroke();
+        targetCtx.restore();
       }
-      targetCtx.restore();
 
       // Current drawing dot
       const head = evalPoint(state.t, state.driftPhase);
@@ -780,14 +861,144 @@
       const hy = cy - head.y * radius;
       targetCtx.save();
       targetCtx.fillStyle = '#dc2626';
-      targetCtx.strokeStyle = state.darkCanvas ? '#ffffff' : '#ffffff';
-      targetCtx.lineWidth = 2;
+      targetCtx.strokeStyle = '#ffffff';
+      targetCtx.lineWidth = 2 * scaleFactor;
       targetCtx.beginPath();
-      targetCtx.arc(hx, hy, Math.max(4.5, state.lineWidth + 2.5), 0, Math.PI * 2);
+      targetCtx.arc(hx, hy, Math.max(4.5, state.lineWidth + 2.5) * scaleFactor, 0, Math.PI * 2);
       targetCtx.fill();
       targetCtx.stroke();
       targetCtx.restore();
     }
+
+    // --- MP4 Video Recording ---
+    let mediaRecorder = null;
+    let recordedChunks = [];
+    let isRecording = false;
+    let recStartTime = 0;
+    let recTimerInterval = null;
+    let activeMimeType = '';
+
+    function pickBestVideoMimeType() {
+      const candidates = [
+        'video/mp4;codecs=avc1.42E01E',
+        'video/mp4;codecs=avc1',
+        'video/mp4',
+        'video/webm;codecs=vp9',
+        'video/webm;codecs=vp8',
+        'video/webm'
+      ];
+      if (typeof MediaRecorder === 'undefined' || !MediaRecorder.isTypeSupported) return '';
+      for (const mime of candidates) {
+        if (MediaRecorder.isTypeSupported(mime)) return mime;
+      }
+      return '';
+    }
+
+    function showVideoStatus(msg) {
+      videoStatus.textContent = msg;
+      videoStatus.classList.add('visible');
+    }
+
+    function formatRecTime(ms) {
+      const totalSec = Math.floor(ms / 1000);
+      const m = String(Math.floor(totalSec / 60)).padStart(2, '0');
+      const s = String(totalSec % 60).padStart(2, '0');
+      return `${m}:${s}`;
+    }
+
+    function startRecording() {
+      if (typeof MediaRecorder === 'undefined' || !recCanvas.captureStream) {
+        showVideoStatus('Videoaufnahme wird von diesem Browser leider nicht unterstützt.');
+        return;
+      }
+
+      if (state.recordFromOrigin) {
+        startFromOrigin();
+      } else if (!state.running) {
+        state.running = true;
+        playPauseBtn.textContent = 'Pause';
+        playPauseBtn.classList.add('active');
+      }
+
+      // Render initial frame onto recording canvas before capturing
+      renderScene(recCtx, recCanvas.width, recCanvas.height);
+
+      activeMimeType = pickBestVideoMimeType();
+      const stream = recCanvas.captureStream(30);
+      recordedChunks = [];
+
+      const options = { videoBitsPerSecond: 5000000 };
+      if (activeMimeType) options.mimeType = activeMimeType;
+
+      try {
+        mediaRecorder = new MediaRecorder(stream, options);
+      } catch (err) {
+        try {
+          activeMimeType = '';
+          mediaRecorder = new MediaRecorder(stream);
+        } catch (err2) {
+          showVideoStatus('Fehler beim Starten der Videoaufnahme: ' + err2.message);
+          return;
+        }
+      }
+
+      mediaRecorder.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) recordedChunks.push(e.data);
+      };
+
+      mediaRecorder.onstop = () => {
+        const usedMime = (mediaRecorder && mediaRecorder.mimeType) || activeMimeType || 'video/mp4';
+        const isMp4 = usedMime.toLowerCase().includes('mp4');
+        const ext = isMp4 ? 'mp4' : 'webm';
+        const blob = new Blob(recordedChunks, { type: usedMime });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `lissajous-${state.mode}-${Date.now()}.${ext}`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        setTimeout(() => URL.revokeObjectURL(url), 10000);
+
+        const sizeMb = (blob.size / (1024 * 1024)).toFixed(2);
+        if (isMp4) {
+          showVideoStatus(`MP4-Video gespeichert (${sizeMb} MB, 1080×1080 px).`);
+        } else {
+          showVideoStatus(`Video gespeichert als .webm (${sizeMb} MB) – dieser Browser unterstützt kein direktes MP4-Encoding.`);
+        }
+      };
+
+      mediaRecorder.start(250);
+      isRecording = true;
+      recStartTime = performance.now();
+      recordBtn.textContent = 'Aufnahme stoppen';
+      recordBtn.classList.add('recording');
+      recBadge.classList.add('visible');
+      recTimer.textContent = '00:00';
+      showVideoStatus('Aufnahme läuft (1080×1080 px) – zum Speichern erneut auf „Aufnahme stoppen“ tippen.');
+
+      recTimerInterval = setInterval(() => {
+        recTimer.textContent = formatRecTime(performance.now() - recStartTime);
+      }, 250);
+    }
+
+    function stopRecording() {
+      if (!isRecording || !mediaRecorder) return;
+      isRecording = false;
+      clearInterval(recTimerInterval);
+      recTimerInterval = null;
+      recordBtn.textContent = 'MP4 aufnehmen';
+      recordBtn.classList.remove('recording');
+      recBadge.classList.remove('visible');
+      if (mediaRecorder.state !== 'inactive') {
+        mediaRecorder.stop();
+      }
+    }
+
+    recordBtn.addEventListener('click', () => {
+      if (isRecording) stopRecording();
+      else startRecording();
+    });
 
     // --- Animation Loop ---
     let lastTime = performance.now();
@@ -802,6 +1013,11 @@
 
       const rect = canvas.parentElement.getBoundingClientRect();
       renderScene(ctx, rect.width, rect.height);
+
+      if (isRecording) {
+        renderScene(recCtx, recCanvas.width, recCanvas.height);
+      }
+
       requestAnimationFrame(tick);
     }
 
@@ -818,6 +1034,8 @@
     stepIntBtn.addEventListener('click', () => { state.fineStep = false; syncUI(); });
     stepFineBtn.addEventListener('click', () => { state.fineStep = true; syncUI(); });
 
+    startOriginBtn.addEventListener('click', startFromOrigin);
+
     playPauseBtn.addEventListener('click', () => {
       state.running = !state.running;
       playPauseBtn.textContent = state.running ? 'Pause' : 'Weiter';
@@ -825,13 +1043,14 @@
     });
 
     resetBtn.addEventListener('click', () => {
+      if (isRecording) stopRecording();
       Object.assign(state, {
         mode: 'lissajous', fineStep: false,
         fx1: 3, ax1: 1, px1: 90,
         fx2: 5, ax2: 0.35, px2: 0,
         fy1: 2, ay1: 1, py1: 0,
         fy2: 5, ay2: 0.35, py2: 90,
-        drift: 0, speed: 1, trail: 2, driftPhase: 0, t: 0
+        drift: 0, speed: 1, trail: 2, driftPhase: 0, t: 0, tOrigin: 0
       });
       syncUI();
     });
@@ -839,6 +1058,7 @@
     document.getElementById('showFullCurve').addEventListener('change', (e) => state.showFullCurve = e.target.checked);
     document.getElementById('showGrid').addEventListener('change', (e) => state.showGrid = e.target.checked);
     document.getElementById('darkCanvas').addEventListener('change', (e) => state.darkCanvas = e.target.checked);
+    document.getElementById('recordFromOrigin').addEventListener('change', (e) => state.recordFromOrigin = e.target.checked);
 
     document.querySelectorAll('.swatch').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -865,6 +1085,8 @@
         const p = presets[btn.dataset.preset];
         if (!p) return;
         Object.assign(state, p);
+        state.t = 0;
+        state.tOrigin = 0;
         state.driftPhase = 0;
         syncUI();
       });
@@ -886,9 +1108,9 @@
     // --- PWA Service Worker & Install Prompt ---
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js')
+        navigator.serviceWorker.register('./sw.js', { scope: './' })
           .then(() => {
-            document.getElementById('pwaStatus').textContent = 'Offline-Modus aktiv (Service Worker registriert)';
+            document.getElementById('pwaStatus').textContent = 'Offline-Modus aktiv (Service Worker v3 registriert)';
           })
           .catch(() => {
             document.getElementById('pwaStatus').textContent = 'Hinweis: Für PWA-Installation bitte über HTTPS oder localhost öffnen.';
